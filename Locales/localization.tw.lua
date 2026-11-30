@@ -6,9 +6,11 @@ if (GetLocale() ~= "zhTW") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         更新內容：|r\n\n"
-  .."          r1.211126 變更：\n\n"
-  .."             * 修復德魯伊變形導致的 Lua 錯誤。\n"
-  .."             * 新增薩滿水之盾。\n"
+  .."          r1.301126 變更：\n\n"
+  .."             * 修復 10 人團隊中的增益施放。\n"
+  .."             * 新增 UnitIsConnected 離線檢查。\n"
+  .."             * 修正聖騎士聖印持續時間。\n"
+  .."             * 修正正義之怒持續時間。\n"
   .."\n\n\n\n"
 ;
 

@@ -6,9 +6,11 @@ if (GetLocale() ~= "deDE") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Neuigkeiten:|r\n\n"
-  .."          Änderungen in r1.211126:\n\n"
-  .."             * Druiden-Gestaltwandel-Fehler behoben, der Lua-Fehler verursachte.\n"
-  .."             * Wasserschild für Schamanen hinzugefügt.\n"
+  .."          Änderungen in r1.301126:\n\n"
+  .."             * Buffen in 10er-Gruppen behoben.\n"
+  .."             * UnitIsConnected-Prüfung für Offline-Spieler hinzugefügt.\n"
+  .."             * Paladin-Siegel-Dauern korrigiert.\n"
+  .."             * Dauer von Zorn der Gerechtigkeit korrigiert.\n"
   .."\n\n\n\n"
 ;
 

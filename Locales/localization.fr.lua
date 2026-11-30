@@ -6,9 +6,11 @@ if (GetLocale() ~= "frFR") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Nouveautés :|r\n\n"
-  .."          Changements dans r1.211126 :\n\n"
-  .."             * Correction d'un bug de forme de druide provoquant des erreurs Lua.\n"
-  .."             * Ajout du Bouclier d'eau pour le Chaman.\n"
+  .."          Changements dans r1.301126 :\n\n"
+  .."             * Correction du buff en groupes de 10.\n"
+  .."             * Ajout de la vérification UnitIsConnected pour les joueurs hors ligne.\n"
+  .."             * Durées des sceaux de Paladin corrigées.\n"
+  .."             * Durée de Fureur vertueuse corrigée.\n"
   .."\n\n\n\n"
 ;
 

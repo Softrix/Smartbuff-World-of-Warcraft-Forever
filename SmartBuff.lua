@@ -10,7 +10,7 @@
 -- and options frame on first load... could be annoying if done too often
 -- What's new is pulled from the SMARTBUFF_WHATSNEW string in localization.en.lua
 -- this is mostly optional, but good for internal housekeeping
-SMARTBUFF_VERSION            = "r1.271126"; -- Forever
+SMARTBUFF_VERSION            = "r1.301126"; -- Forever
 -- Update the NR below to force reload of SB_Buffs on first login
 -- This is now OPTIONAL for most changes - only needed for major logical reworks or large patch changes.
 -- Definition changes (spell IDs, Links, Chain) in buffs.lua no longer require version bumps.
@@ -1199,6 +1199,9 @@ local arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9 = ...;
     end
   elseif (event == "PLAYER_REGEN_ENABLED") then
     SMARTBUFF_Ticker(true);
+    -- Roster/zone updates during combat skip SetTemplate; rebuild units now that lockdown ended
+    -- (e.g. party→raid convert mid-fight left stale party1-4 lists).
+    SMARTBUFF_SetTemplate();
 
     if (SG.O.Toggle) then
       -- Leave combat: clear in-combat castsequence below. BGRes: wipe if we are not in arena/BG anymore
@@ -1595,9 +1598,32 @@ function maybeCopyTemplateOnFirstSwitch(fromT, toT)
   end
 end
 
--- Set the current template and create an array of units
+ -- True when the player is in an LFG/instance group (Dungeon Finder style).
+ -- Uses instance party category when available; only probes GetLFGMode with a valid category.
+function SG.IsLFGGroup()
+  local inst = LE_PARTY_CATEGORY_INSTANCE;
+  local home = LE_PARTY_CATEGORY_HOME;
+  if (inst and IsInGroup and IsInGroup(inst)) then
+    -- Some clients report instance category for normal parties; require not also home-only.
+    local inHome = (not home) or not IsInGroup or IsInGroup(home);
+    if (not inHome) then
+      return true;
+    end
+  end
+  if (type(GetLFGMode) == "function" and LE_LFG_CATEGORY_LFD) then
+    local ok, mode = pcall(GetLFGMode, LE_LFG_CATEGORY_LFD);
+    if (ok and mode) then
+      return true;
+    end
+  end
+  return false;
+end
 
-function SMARTBUFF_SetTemplate(force)
+-- Set the current template and create an array of units.
+-- force: run even in combat / with options open.
+-- skipAutoswitch: keep SG.currentTemplate (manual dropdown); still rebuild unit lists.
+
+function SMARTBUFF_SetTemplate(force, skipAutoswitch)
   -- Only block in combat (not when mounted) - setup should work when mounted
   -- Mount check only blocks actual buff checking/casting, not data structure setup
   if (not force and InCombatLockdown()) then return end
@@ -1614,12 +1640,16 @@ function SMARTBUFF_SetTemplate(force)
   local isRaidInstanceTemplate = false;
 
   -- Autoswitch by group/instance type; named raids when AutoSwitchTemplateInst is on.
-  if SG.O.AutoSwitchTemplate then
+  if (SG.O.AutoSwitchTemplate and not skipAutoswitch) then
     local instName, instanceType, _, _, _, _, _, _, _, LfgDungeonID = GetInstanceInfo();
     local templateLookup = Enum.MakeEnumFromTable(SMARTBUFF_TEMPLATES);
 
     if instanceType == "party" then
-      if (SG.IsLFGGroup and SG.IsLFGGroup()) or (LfgDungeonID and LfgDungeonID > 0) then
+      -- Raid-converted 10-mans (e.g. UBRS) can still report party instance type.
+      if IsInRaid() then
+        newTemplate = smartBuffTemplateForGroupKey("Raid")
+        switchReason = "raid"
+      elseif SG.IsLFGGroup() or (LfgDungeonID and LfgDungeonID > 0) then
         newTemplate = smartBuffTemplateForGroupKey("LFG")
         switchReason = "LFG"
       else
@@ -1662,7 +1692,7 @@ function SMARTBUFF_SetTemplate(force)
           newTemplate = smartBuffTemplateForGroupKey("Raid")
           switchReason = "raid"
         elseif IsInGroup() then
-          if (SG.IsLFGGroup and SG.IsLFGGroup()) then
+          if SG.IsLFGGroup() then
             newTemplate = smartBuffTemplateForGroupKey("LFG")
             switchReason = "LFG"
           else
@@ -1679,7 +1709,7 @@ function SMARTBUFF_SetTemplate(force)
           newTemplate = smartBuffTemplateForGroupKey("Raid")
           switchReason = "raid"
         elseif IsInGroup() then
-          if (SG.IsLFGGroup and SG.IsLFGGroup()) then
+          if SG.IsLFGGroup() then
             newTemplate = smartBuffTemplateForGroupKey("LFG")
             switchReason = "LFG"
           else
@@ -1724,14 +1754,19 @@ function SMARTBUFF_SetTemplate(force)
   wipe(SG.cAddUnitList);
   wipe(SG.cIgnoreUnitList);
 
-  -- Raid Setup (or named raid instance, or Arena/BG when in raid)
-  local isArenaOrBG = (SG.currentTemplate == smartBuffTemplateForGroupKey("Arena")) or (SG.currentTemplate == smartBuffTemplateForGroupKey("Battleground"));
-  if (SG.currentTemplate == smartBuffTemplateForGroupKey("Raid")) or isRaidInstanceTemplate or (isArenaOrBG and IsInRaid()) then
+  -- Unit lists follow live group shape (IsInRaid / IsInGroup), not only template name.
+  -- Forever LFG is party-finder (unlike Retail LFR); Party/LFG templates still use raid units when IsInRaid()
+  -- so UBRS/10-mans that report party instance type still see the full raid.
+  local isPartyUnitsTemplate = (SG.currentTemplate == smartBuffTemplateForGroupKey("Party"))
+    or (SG.currentTemplate == smartBuffTemplateForGroupKey("LFG"));
+  if IsInRaid() or isRaidInstanceTemplate then
     SG.cClassGroups = {};
     local name, server, rank, subgroup, level, class, classeng, zone, online, isDead;
     local sRUnit = nil;
+    local j = 1;
+    local b = false;
+    local i;
 
-    j = 1;
     for n = 1, SG.maxRaid, 1 do
       name, rank, subgroup, level, class, classeng, zone, online, isDead = GetRaidRosterInfo(n);
       if (name) then
@@ -1750,12 +1785,7 @@ function SMARTBUFF_SetTemplate(force)
         SMARTBUFF_AddToUnitList(1, sRUnit, subgroup);
         SMARTBUFF_AddToUnitList(2, sRUnit, subgroup);
 
-        if (name == SG.sPlayerName and not server) then
-          psg = subgroup;
-        end
-
         if (SG.O.ToggleGrp[subgroup]) then
-          s = "";
           if (name == UnitName(sRUnit)) then
             if (SG.cGroups[subgroup] == nil) then
               SG.cGroups[subgroup] = {};
@@ -1780,8 +1810,7 @@ function SMARTBUFF_SetTemplate(force)
 
     SMARTBUFF_AddMsgD("Raid Unit-Setup finished");
 
-    -- Party Setup (or Arena/BG when in party)
-  elseif (SG.currentTemplate == smartBuffTemplateForGroupKey("Party")) or (isArenaOrBG and IsInGroup()) then
+  elseif isPartyUnitsTemplate or IsInGroup() then
     SG.cClassGroups = {};
     local curTm = buffsTemplateTable(SG.currentTemplate);
     if (curTm and curTm.SelfFirst) then
@@ -1792,6 +1821,7 @@ function SMARTBUFF_SetTemplate(force)
     SG.cGroups[1] = {};
     SG.cGroups[1][0] = "player";
     SMARTBUFF_AddUnitToClass("player", 0);
+    local name, online;
     for j = 1, 4, 1 do
       SG.cGroups[1][j] = "party" .. j;
       SMARTBUFF_AddUnitToClass("party", j);
@@ -1802,7 +1832,6 @@ function SMARTBUFF_SetTemplate(force)
     end
     SMARTBUFF_AddMsgD("Party Unit-Setup finished");
 
-    -- Solo Setup (and Arena/BG when not in group)
   else
     SMARTBUFF_AddSoloSetup();
     SMARTBUFF_AddMsgD("Solo Unit-Setup finished");

@@ -4,10 +4,11 @@
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Whats new:|r\n\n"
-  .."          Changes in r1.271126:\n\n"
-  .."             * Fixed Detect Invisibility minimum level.\n"
-  .."             * Added Mage Familiars.\n"
-  .."             * Fixed Shaman weapon buffing & detection.\n"
+  .."          Changes in r1.301126:\n\n"
+  .."             * Fixed buffing in 10 man groups.\n"
+  .."             * Added UnitIsConnected offline check.\n"
+  .."             * Corrected Paladin seal durations.\n"
+  .."             * Corrected Righteous Fury duration.\n"
   .."\n\n\n\n"
 ;
 

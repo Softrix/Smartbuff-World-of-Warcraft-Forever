@@ -414,6 +414,8 @@ end
 
 local function whisperTargetForUnit(unit)
   if (not unit or not UnitExists(unit) or UnitIsUnit(unit, "player")) then return nil; end
+  -- Offline roster slots still UnitExists; whispering them spam "No player named ... is currently playing."
+  if (not UnitIsConnected(unit)) then return nil; end -- Thanks Booji :)
   if (select(2, UnitClass(unit)) ~= "PALADIN") then return nil; end
   local name = shortName(UnitName(unit));
   -- Relog: the unit exists before the name arrives, and UnitName returns "Unknown".

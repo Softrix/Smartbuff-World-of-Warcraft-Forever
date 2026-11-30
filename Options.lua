@@ -1440,12 +1440,12 @@ function SMARTBUFF_DropDownTemplate_OnClick(self)
     SmartBuff_PlayerSetup:Hide();
 
     SG.currentTemplate = tmp;
-    -- SetBuffs must run with the NEW template so SG.B[spec][template] is created; otherwise uninitialized templates show wrong/empty data
-    SMARTBUFF_SetBuffs();
-    SMARTBUFF_Options_OnShow();
     SG.O.LastTemplate = SG.currentTemplate;
+    -- force + skipAutoswitch: rebuild unit lists for the manually chosen template while options are open
+    SMARTBUFF_SetTemplate(true, true);
+    SMARTBUFF_Options_OnShow();
   else
-    SMARTBUFF_SetBuffs();
+    SMARTBUFF_SetTemplate(true, true);
   end
 end
 

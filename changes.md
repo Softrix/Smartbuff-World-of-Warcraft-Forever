@@ -1,5 +1,16 @@
 # SmartBuff changes
 
+## r1.301126 - 2026-11-30
+
+- Paladin seals: duration corrected from 30 minutes to 30 seconds (`0.5`).
+- Righteous Fury: duration corrected from permanent (`-1`) to 30 minutes.
+
+## r1.291126 - 2026-11-29
+
+- Fixed buffing in 10-man groups (e.g. UBRS): unit lists now follow live group shape (`IsInRaid` / `IsInGroup`) instead of template name alone, so party-instance raids no longer only see your subgroup. Party-instance autoswitch prefers Raid when already in a raid. Template dropdown and leaving combat rebuild unit lists.
+- Paladin assignment sync: addon whispers skip offline group members (`UnitIsConnected`), avoiding "No player named ... is currently playing" spam.
+- `IsLFGGroup` no longer calls `GetLFGMode()` without a category (Forever usage error).
+
 ## r1.271126 - 2026-11-27
 
 - Forever Mage Comprehension scrolls: familiars (Rat / Frog / Cat), Scroll of Comprehension, and weapon imbues (e.g. Imbue Striking, Lesser Flame, Precision). Familiars share a link so one familiar covers the others. Imbues only apply to the correct weapon type (staff / dagger / sword) and detect via imbue spell name when the scroll icon does not match the weapon enchant icon.
