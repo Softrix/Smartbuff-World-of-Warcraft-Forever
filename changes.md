@@ -1,5 +1,10 @@
 # SmartBuff changes
 
+## r1.011226 - 2026-12-01
+
+- Raid missing buffs / No raid buffing: roster units are no longer dropped from scan lists when `GetRaidRosterInfo` short names disagree with realm-qualified `UnitName`; self detection uses `UnitIsUnit`. Secret `UnitIsPVP` on group members no longer skips them. `IsSpellInRange` nil on party/raid falls through to `UnitInRange` instead of silent out-of-range. 
+- Warlock Create Healthstone: full-health check no longer compares secret `UnitHealth` values (login error spam).
+
 ## r1.301126 - 2026-11-30
 
 - Paladin seals: duration corrected from 30 minutes to 30 seconds (`0.5`).

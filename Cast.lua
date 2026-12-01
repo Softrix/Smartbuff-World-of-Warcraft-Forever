@@ -313,8 +313,9 @@ function SMARTBUFF_NotifyInCombatCastsequenceReminders(mode)
 end
 
 
--- True when this spell cannot be cast on the unit. IsSpellInRange nil means the unit is not a valid
--- target (party-only spells on someone outside the group), not "in range".
+-- True when this spell cannot be cast on the unit.
+-- Explicit IsSpellInRange false/0 = OOR. nil on party/raid falls through to UnitInRange
+-- (Forever can return nil for valid group members; treating nil as OOR silenced reminders).
 -- UnitInRange is boolean on this client (true = in range); classic returned 1.
 function SMARTBUFF_UnitIsOutOfBuffRange(spellRef, unit)
   if (not unit or unit == "player" or (UnitIsUnit and UnitIsUnit(unit, "player"))) then
@@ -323,11 +324,21 @@ function SMARTBUFF_UnitIsOutOfBuffRange(spellRef, unit)
   if (not UnitExists(unit)) then
     return false;
   end
+  local inGroup = (UnitInParty and UnitInParty(unit)) or (UnitInRaid and UnitInRaid(unit));
   if (spellRef and C_Spell and C_Spell.SpellHasRange and C_Spell.SpellHasRange(spellRef)) then
     local inRange = C_Spell.IsSpellInRange(spellRef, unit);
-    return inRange == false or inRange == 0 or inRange == nil;
+    if (inRange == false or inRange == 0) then
+      return true;
+    end
+    if (inRange == true or inRange == 1) then
+      return false;
+    end
+    -- nil: only treat as OOR when the unit is not in the group
+    if (not inGroup) then
+      return true;
+    end
   end
-  if ((UnitInParty and UnitInParty(unit)) or (UnitInRaid and UnitInRaid(unit))) then
+  if (inGroup) then
     local inRange = UnitInRange(unit);
     return inRange == false or inRange == 0;
   end

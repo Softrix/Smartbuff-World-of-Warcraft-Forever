@@ -10,7 +10,7 @@
 -- and options frame on first load... could be annoying if done too often
 -- What's new is pulled from the SMARTBUFF_WHATSNEW string in localization.en.lua
 -- this is mostly optional, but good for internal housekeeping
-SMARTBUFF_VERSION            = "r1.301126"; -- Forever
+SMARTBUFF_VERSION            = "r1.011226"; -- Forever
 -- Update the NR below to force reload of SB_Buffs on first login
 -- This is now OPTIONAL for most changes - only needed for major logical reworks or large patch changes.
 -- Definition changes (spell IDs, Links, Chain) in buffs.lua no longer require version bumps.
@@ -1766,10 +1766,20 @@ function SMARTBUFF_SetTemplate(force, skipAutoswitch)
     local j = 1;
     local b = false;
     local i;
+    local rosterName;
+
+    if (SG.O.Debug) then
+      local tg = "";
+      for gi = 1, 8 do
+        tg = tg .. tostring(gi) .. "=" .. tostring(SG.O.ToggleGrp and SG.O.ToggleGrp[gi]) .. " ";
+      end
+      SMARTBUFF_AddMsgD("Raid setup: IsInRaid=" .. tostring(IsInRaid()) .. " template=" .. tostring(SG.currentTemplate) .. " ToggleGrp " .. tg);
+    end
 
     for n = 1, SG.maxRaid, 1 do
       name, rank, subgroup, level, class, classeng, zone, online, isDead = GetRaidRosterInfo(n);
       if (name) then
+        rosterName = name;
         server = nil;
         i = string.find(name, "-", 1, true);
         if (i and i > 0) then
@@ -1779,21 +1789,27 @@ function SMARTBUFF_SetTemplate(force, skipAutoswitch)
         end
         sRUnit = "raid" .. n;
 
-        --SMARTBUFF_AddMsgD(name .. ", " .. sRUnit .. ", " .. UnitName(sRUnit));
-
         SMARTBUFF_AddUnitToClass("raid", n);
         SMARTBUFF_AddToUnitList(1, sRUnit, subgroup);
         SMARTBUFF_AddToUnitList(2, sRUnit, subgroup);
 
-        if (SG.O.ToggleGrp[subgroup]) then
-          if (name == UnitName(sRUnit)) then
-            if (SG.cGroups[subgroup] == nil) then
-              SG.cGroups[subgroup] = {};
-            end
-            if (name == SG.sPlayerName and not server) then b = true; end
-            SG.cGroups[subgroup][j] = sRUnit;
-            j = j + 1;
+        -- Roster index already identifies the unit. Do not gate on name == UnitName(sRUnit):
+        -- GetRaidRosterInfo is stripped to short name while UnitName may still be Name-Realm.
+        local added = false;
+        if (SG.O.ToggleGrp[subgroup] and UnitExists(sRUnit)) then
+          if (SG.cGroups[subgroup] == nil) then
+            SG.cGroups[subgroup] = {};
           end
+          if (UnitIsUnit(sRUnit, "player")) then b = true; end
+          SG.cGroups[subgroup][j] = sRUnit;
+          j = j + 1;
+          added = true;
+        end
+        if (SG.O.Debug) then
+          SMARTBUFF_AddMsgD(string.format(
+            "Raid slot %s: roster=%s stripped=%s UnitName=%s sub=%s added=%s",
+            tostring(n), tostring(rosterName), tostring(name), tostring(UnitName(sRUnit)),
+            tostring(subgroup), tostring(added)));
         end
         -- attempt to announce the addon version (if they have it)
         -- seems to be an issue with cross-realm, need to look at this later
@@ -1806,6 +1822,16 @@ function SMARTBUFF_SetTemplate(force, skipAutoswitch)
     if (not b or (curTm and curTm.SelfFirst)) then
       SMARTBUFF_AddSoloSetup();
       --SMARTBUFF_AddMsgD("Player not in selected groups or buff self first");
+    end
+
+    if (SG.O.Debug) then
+      for gi, units in pairs(SG.cGroups) do
+        local list = "";
+        for _, u in pairs(units) do
+          list = list .. tostring(u) .. " ";
+        end
+        SMARTBUFF_AddMsgD("cGroups[" .. tostring(gi) .. "] = " .. list);
+      end
     end
 
     SMARTBUFF_AddMsgD("Raid Unit-Setup finished");

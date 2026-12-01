@@ -4,11 +4,9 @@
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Whats new:|r\n\n"
-  .."          Changes in r1.301126:\n\n"
+  .."          Changes in r1.011226:\n\n"
   .."             * Fixed buffing in 10 man groups.\n"
-  .."             * Added UnitIsConnected offline check.\n"
-  .."             * Corrected Paladin seal durations.\n"
-  .."             * Corrected Righteous Fury duration.\n"
+  .."             * Fixed Warlock Conjure lua error.\n"
   .."\n\n\n\n"
 ;
 

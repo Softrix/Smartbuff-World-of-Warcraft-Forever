@@ -6,11 +6,9 @@ if (GetLocale() ~= "zhCN") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         更新内容：|r\n\n"
-  .."          r1.301126 变更：\n\n"
+  .."          r1.011226 变更：\n\n"
   .."             * 修复 10 人团队中的增益施放。\n"
-  .."             * 新增 UnitIsConnected 离线检查。\n"
-  .."             * 修正圣骑士圣印持续时间。\n"
-  .."             * 修正正义之怒持续时间。\n"
+  .."             * 修复术士制造物品的 Lua 错误。\n"
   .."\n\n\n\n"
 ;
 

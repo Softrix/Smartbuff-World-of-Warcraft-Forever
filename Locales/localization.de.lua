@@ -6,11 +6,9 @@ if (GetLocale() ~= "deDE") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Neuigkeiten:|r\n\n"
-  .."          Änderungen in r1.301126:\n\n"
+  .."          Änderungen in r1.011226:\n\n"
   .."             * Buffen in 10er-Gruppen behoben.\n"
-  .."             * UnitIsConnected-Prüfung für Offline-Spieler hinzugefügt.\n"
-  .."             * Paladin-Siegel-Dauern korrigiert.\n"
-  .."             * Dauer von Zorn der Gerechtigkeit korrigiert.\n"
+  .."             * Warlock-Conjure-Lua-Fehler behoben.\n"
   .."\n\n\n\n"
 ;
 

@@ -641,8 +641,27 @@ end
 
 
 
+-- Debug: why a party/raid unit failed isUnitEligibleForBuff (SG.O.Debug only).
+local function debugLogUnitEligibilitySkip(unit, playerIsPvP)
+  if (not SG.O or not SG.O.Debug) then return; end
+  if (not unit or unit == "player") then return; end
+  if (not (string.find(unit, "^raid") or string.find(unit, "^party"))) then return; end
+  local function kb(label, v)
+    return label .. "=" .. tostring(knownBool(v));
+  end
+  SMARTBUFF_AddMsgD("Skip " .. unit .. " (" .. tostring(UnitName(unit)) .. "): "
+    .. kb("exists", UnitExists(unit)) .. " "
+    .. kb("friend", UnitIsFriend("player", unit)) .. " "
+    .. kb("dead", UnitIsDeadOrGhost(unit)) .. " "
+    .. kb("corpse", UnitIsCorpse(unit)) .. " "
+    .. kb("conn", UnitIsConnected(unit)) .. " "
+    .. kb("vis", UnitIsVisible(unit)) .. " "
+    .. kb("taxi", UnitOnTaxi(unit)) .. " "
+    .. kb("pvp", UnitIsPVP(unit)) .. " playerPvP=" .. tostring(playerIsPvP));
+end
+
 -- Unit eligibility for BuffUnit.
--- Party/raid: secret Unit* bool → skip (safe).
+-- Party/raid: secret Unit* bool → skip (safe), except secret PvP which is allowed like player.
 -- Player/self: Forever can secret PvP/visible/etc. even OOC; only skip when known-dead/taxi.
 -- That secret→skip on self was silencing food/self reminders (Check ran, never splashed).
 function isUnitEligibleForBuff(unit, playerIsPvP)
@@ -669,7 +688,8 @@ function isUnitEligibleForBuff(unit, playerIsPvP)
   if (knownBool(UnitOnTaxi(unit)) ~= false) then return false; end
 
   local unitIsPvP = knownBool(UnitIsPVP(unit));
-  if (unitIsPvP == nil) then return false; end
+  -- Secret PvP on group units: allow (same as player). Fail-closed was skipping all raid mates.
+  if (unitIsPvP == nil) then return true; end
   if ((not unitIsPvP and (not playerIsPvP or SG.O.BuffPvP)) or (unitIsPvP and (playerIsPvP or SG.O.BuffPvP))) then
     return true;
   end
@@ -1393,6 +1413,8 @@ function SMARTBUFF_BuffUnit(unit, subgroup, mode, spell)
       end
       --i = i + 1;
     end -- for buff
+  else
+    debugLogUnitEligibilitySkip(unit, isPvP);
   end
   return 3;
 end
@@ -2819,9 +2841,14 @@ function SMARTBUFF_ConjureIsNeeded(cBuff, buffnS)
     return false;
   end
   -- Healthstone: no point creating at full health.
-  if (SMARTBUFF_CREATEHS and SMARTBUFF_SpellInfoNameMatches(buffnS, SMARTBUFF_CREATEHS)
-      and UnitHealth("player") == UnitHealthMax("player")) then
-    return false;
+  -- Forever may return secret numbers from UnitHealth*; comparing them errors — only skip when known full.
+  if (SMARTBUFF_CREATEHS and SMARTBUFF_SpellInfoNameMatches(buffnS, SMARTBUFF_CREATEHS)) then
+    local ok, atFull = pcall(function()
+      return UnitHealth("player") == UnitHealthMax("player");
+    end);
+    if (ok and atFull) then
+      return false;
+    end
   end
   if (SMARTBUFF_GetBagFreeSlots() < 1) then
     SMARTBUFF_AddMsgD("Bags full, skip conjure: " .. tostring(buffnS));

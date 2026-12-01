@@ -6,11 +6,9 @@ if (GetLocale() ~= "esES" and GetLocale() ~= "esMX") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Novedades:|r\n\n"
-  .."          Cambios en r1.301126:\n\n"
+  .."          Cambios en r1.011226:\n\n"
   .."             * Corregido el buffeo en grupos de 10.\n"
-  .."             * Añadida la comprobación UnitIsConnected para jugadores desconectados.\n"
-  .."             * Corregidas las duraciones de los Sellos de Paladín.\n"
-  .."             * Corregida la duración de Furia justa.\n"
+  .."             * Corregido un error de Lua de conjuración de Brujo.\n"
   .."\n\n\n\n"
 ;
 

@@ -6,11 +6,9 @@ if (GetLocale() ~= "frFR") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Nouveautés :|r\n\n"
-  .."          Changements dans r1.301126 :\n\n"
+  .."          Changements dans r1.011226 :\n\n"
   .."             * Correction du buff en groupes de 10.\n"
-  .."             * Ajout de la vérification UnitIsConnected pour les joueurs hors ligne.\n"
-  .."             * Durées des sceaux de Paladin corrigées.\n"
-  .."             * Durée de Fureur vertueuse corrigée.\n"
+  .."             * Correction d'une erreur Lua de conjuration Démoniste.\n"
   .."\n\n\n\n"
 ;
 
