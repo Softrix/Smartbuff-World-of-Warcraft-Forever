@@ -1,5 +1,9 @@
 # SmartBuff changes
 
+## r1.021226 - 2026-12-02
+
+- Paladin assignment: secret `UnitClass` tokens are no longer used as table keys (`SMARTBUFF_PaladinAssignmentAllows` / class & role lookups), fixing Forever's "attempted to index a table that cannot be indexed with secret keys" error while scanning blessings.
+
 ## r1.011226 - 2026-12-01
 
 - Raid missing buffs / No raid buffing: roster units are no longer dropped from scan lists when `GetRaidRosterInfo` short names disagree with realm-qualified `UnitName`; self detection uses `UnitIsUnit`. Secret `UnitIsPVP` on group members no longer skips them. `IsSpellInRange` nil on party/raid falls through to `UnitInRange` instead of silent out-of-range. 

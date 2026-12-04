@@ -4,9 +4,8 @@
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Whats new:|r\n\n"
-  .."          Changes in r1.011226:\n\n"
-  .."             * Fixed buffing in 10 man groups.\n"
-  .."             * Fixed Warlock Conjure lua error.\n"
+  .."          Changes in r1.041226:\n\n"
+  .."             * Fixed lua error in paladin assignments.\n"
   .."\n\n\n\n"
 ;
 

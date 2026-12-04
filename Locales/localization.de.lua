@@ -6,9 +6,8 @@ if (GetLocale() ~= "deDE") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Neuigkeiten:|r\n\n"
-  .."          Änderungen in r1.011226:\n\n"
-  .."             * Buffen in 10er-Gruppen behoben.\n"
-  .."             * Warlock-Conjure-Lua-Fehler behoben.\n"
+  .."          Änderungen in r1.021226:\n\n"
+  .."             * Lua-Fehler in den Paladin-Zuweisungen behoben.\n"
   .."\n\n\n\n"
 ;
 

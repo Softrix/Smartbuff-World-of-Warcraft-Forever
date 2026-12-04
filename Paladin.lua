@@ -24,25 +24,39 @@ local rosterQueued = false;
 local syncGen = 0;
 local paladinsInGroup;
 
+-- spellName(ref)
+-- ref: GetSpellInfo table (.name) or spell name string
+-- returns: localized spell name string, or nil / pass-through
 local function spellName(ref)
   if (type(ref) == "table") then return ref.name; end
   return ref;
 end
 
+-- spellId(ref)
+-- ref: GetSpellInfo table (.spellID) or other value
+-- returns: numeric spellID from table, otherwise nil
 local function spellId(ref)
   if (type(ref) == "table") then return ref.spellID; end
 end
 
+-- shortName(name)
+-- name: unit/player name, optionally realm-qualified ("Name-Realm")
+-- returns: name without realm suffix, or nil if empty
 local function shortName(name)
   if (not name or name == "") then return nil; end
   local cut = string.match(name, "^([^%-]+)");
   return cut or name;
 end
 
+-- myName()
+-- returns: short player name, or nil
 local function myName()
   return shortName(UnitName("player"));
 end
 
+-- knows(ref)
+-- ref: GetSpellInfo table or spell name/id ref
+-- returns: true if the spell is known / in the spellbook, else false
 local function knows(ref)
   local name = spellName(ref);
   -- Forever stores each rank as its own spell ID. IsSpellKnown(rank 1) is false
@@ -57,6 +71,8 @@ local function knows(ref)
   return false;
 end
 
+-- blessingDefs()
+-- returns: table of blessing keys -> { greater, single } spell refs
 local function blessingDefs()
   return {
     might      = { greater = SMARTBUFF_GBOM, single = SMARTBUFF_BOM },
@@ -68,6 +84,8 @@ local function blessingDefs()
   };
 end
 
+-- auraDefs()
+-- returns: table of aura keys -> spell refs
 local function auraDefs()
   return {
     devotion     = SMARTBUFF_DEVOTIONAURA,
@@ -79,10 +97,14 @@ local function auraDefs()
   };
 end
 
+-- emptyRecord()
+-- returns: fresh assignment record { lock, aura, blessings, known }
 local function emptyRecord()
   return { lock = false, aura = nil, blessings = {}, known = {} };
 end
 
+-- myRecord()
+-- returns: this client's saved assignment record (creates/repairs tables as needed)
 local function myRecord()
   if (not SG.O.PaladinAssignRecord or type(SG.O.PaladinAssignRecord) ~= "table") then
     SG.O.PaladinAssignRecord = emptyRecord();
@@ -96,15 +118,23 @@ end
 
 local fullNames = {}; -- roster name -> longer name from the addon sender
 
+-- sameName(a, b)
+-- a, b: player name strings
+-- returns: true if both names exist and match case-insensitively
 local function sameName(a, b)
   return a and b and string.lower(a) == string.lower(b);
 end
 
+-- firstWord(name)
+-- name: display name that may contain spaces
+-- returns: first whitespace-delimited word, or nil
 local function firstWord(name)
   return name and string.match(name, "^(%S+)");
 end
 
--- UnitName on this client is the first word. Addon messages use the full name ("Arabella Tink").
+-- namesMatch(a, b)
+-- a, b: UnitName short form and/or addon full name ("Arabella Tink")
+-- returns: true when names match fully or by first-word fallback
 local function namesMatch(a, b)
   if (sameName(a, b)) then return true; end
   local fa, fb = firstWord(a), firstWord(b);
@@ -112,6 +142,9 @@ local function namesMatch(a, b)
   return sameName(a, fa) or sameName(b, fb);
 end
 
+-- recordFor(name)
+-- name: paladin short/full name
+-- returns: assignment record (own or cached), or nil if missing/ambiguous
 local function recordFor(name)
   if (sameName(name, myName())) then return myRecord(); end
   if (not name) then return nil; end
@@ -126,6 +159,9 @@ local function recordFor(name)
   return hit;
 end
 
+-- isChannelToken(name)
+-- name: candidate sender string from addon message args
+-- returns: true if name is a chat channel token (not a player), or name is nil
 local function isChannelToken(name)
   if (not name) then return true; end
   local token = string.upper(name);
@@ -133,6 +169,9 @@ local function isChannelToken(name)
     or token == "INSTANCE_CHAT" or token == "SAY" or token == "YELL" or token == "OFFICER" or token == "CHANNEL";
 end
 
+-- rosterSpell(name)
+-- name: incoming paladin name (any spelling)
+-- returns: canonical roster spelling when uniquely matched, else original name
 local function rosterSpell(name)
   if (not name or not paladinsInGroup) then return name; end
   local list = paladinsInGroup();
@@ -149,6 +188,9 @@ local function rosterSpell(name)
   return hit or name;
 end
 
+-- inRoster(name)
+-- name: paladin name to test
+-- returns: true if name resolves to a current group paladin
 local function inRoster(name)
   local spelled = rosterSpell(name);
   if (not spelled or not paladinsInGroup) then return false; end
@@ -159,6 +201,9 @@ local function inRoster(name)
   return false;
 end
 
+-- senderName(...)
+-- ...: CHAT_MSG_ADDON varargs that may include sender/channel tokens
+-- returns: best short paladin sender name, or nil
 local function senderName(...)
   local me = myName();
   local fallback = nil;
@@ -177,14 +222,23 @@ local function senderName(...)
   return fallback;
 end
 
+-- isBlessingKey(key)
+-- key: candidate blessing id ("might", "wisdom", ...)
+-- returns: true if key is a known blessing
 local function isBlessingKey(key)
   return blessingDefs()[key] ~= nil;
 end
 
+-- isAuraKey(key)
+-- key: candidate aura id ("devotion", "retribution", ...)
+-- returns: true if key is a known aura
 local function isAuraKey(key)
   return auraDefs()[key] ~= nil;
 end
 
+-- isClassKey(key)
+-- key: candidate class token ("WARRIOR", ...)
+-- returns: true if key is in CLASSES
 local function isClassKey(key)
   for i = 1, #CLASSES do
     if (CLASSES[i] == key) then return true; end
@@ -192,18 +246,27 @@ local function isClassKey(key)
   return false;
 end
 
+-- isPaladin()
+-- returns: true when the local player class is PALADIN
 local function isPaladin()
   return SG and SG.sPlayerClass == "PALADIN";
 end
 
+-- assignmentsEnabled()
+-- returns: true when options exist (assignment feature can run)
 local function assignmentsEnabled()
   return SG and SG.O;
 end
 
+-- SMARTBUFF_PaladinAssignmentActive()
+-- returns: true when options exist and the local player is a paladin
 function SMARTBUFF_PaladinAssignmentActive()
   return assignmentsEnabled() and isPaladin();
 end
 
+-- blessingKeyForName(spell)
+-- spell: spell name string or GetSpellInfo table
+-- returns: blessing key ("might", ...), or nil
 local function blessingKeyForName(spell)
   local name = spellName(spell);
   if (not name) then return nil; end
@@ -215,6 +278,9 @@ local function blessingKeyForName(spell)
   end
 end
 
+-- auraKeyForName(spell)
+-- spell: spell name string or GetSpellInfo table
+-- returns: aura key ("devotion", ...), or nil
 local function auraKeyForName(spell)
   local name = spellName(spell);
   if (not name) then return nil; end
@@ -224,11 +290,17 @@ local function auraKeyForName(spell)
   end
 end
 
+-- SMARTBUFF_PaladinAssignmentControlsSpell(spell)
+-- spell: spell name string or GetSpellInfo table
+-- returns: true if assignment mode is active and spell is a managed blessing/aura
 function SMARTBUFF_PaladinAssignmentControlsSpell(spell)
   if (not SMARTBUFF_PaladinAssignmentActive()) then return false; end
   return blessingKeyForName(spell) ~= nil or auraKeyForName(spell) ~= nil;
 end
 
+-- preferredBlessing(key)
+-- key: blessing key ("might", ...)
+-- returns: preferred known greater/single spell ref, or nil
 local function preferredBlessing(key)
   local def = blessingDefs()[key];
   if (not def) then return nil; end
@@ -237,19 +309,35 @@ local function preferredBlessing(key)
   return nil;
 end
 
+-- preferredAura(key)
+-- key: aura key ("devotion", ...)
+-- returns: known aura spell ref, or nil
 local function preferredAura(key)
   local ref = auraDefs()[key];
   if (ref and knows(ref)) then return ref; end
   return nil;
 end
 
+-- sameSpell(a, b)
+-- a, b: spell name strings or GetSpellInfo tables
+-- returns: true when both resolve to the same non-nil spell name
 local function sameSpell(a, b)
   local na, nb = spellName(a), spellName(b);
   return na ~= nil and na == nb;
 end
 
+-- SMARTBUFF_PaladinAssignmentAllows(spell, unitClass)
+-- spell: blessing/aura name or GetSpellInfo table
+-- unitClass: non-secret class token ("WARRIOR", ...); secret tokens are rejected
+-- returns: true if this spell may be cast under current assignments (or is uncontrolled)
 function SMARTBUFF_PaladinAssignmentAllows(spell, unitClass)
   if (not SMARTBUFF_PaladinAssignmentControlsSpell(spell)) then return true; end
+  -- Forever can return a secret class token; secret keys cannot index tables.
+  if (knownToken) then
+    unitClass = knownToken(unitClass);
+  elseif (issecretvalue and issecretvalue(unitClass)) then
+    return false;
+  end
   local rec = myRecord();
   local bkey = blessingKeyForName(spell);
   if (bkey) then
@@ -266,7 +354,10 @@ function SMARTBUFF_PaladinAssignmentAllows(spell, unitClass)
   return true;
 end
 
--- A different blessing or aura in the same chain does not count as already done.
+-- SMARTBUFF_PaladinAssignmentChainSatisfies(defBuff, foundName)
+-- defBuff: desired blessing/aura spell
+-- foundName: aura already present on the unit
+-- returns: true if foundName is the same assignment key (a different chain sibling does not count)
 function SMARTBUFF_PaladinAssignmentChainSatisfies(defBuff, foundName)
   if (not SMARTBUFF_PaladinAssignmentControlsSpell(defBuff)) then return true; end
   local want = blessingKeyForName(defBuff) or auraKeyForName(defBuff);
@@ -274,6 +365,9 @@ function SMARTBUFF_PaladinAssignmentChainSatisfies(defBuff, foundName)
   return want ~= nil and want == got;
 end
 
+-- iconFor(ref)
+-- ref: GetSpellInfo table or spell name
+-- returns: texture path/id for the spell, or question-mark icon
 local function iconFor(ref)
   local id = spellId(ref);
   if (id and C_Spell and C_Spell.GetSpellTexture) then
@@ -284,6 +378,10 @@ local function iconFor(ref)
   return "Interface\\Icons\\INV_Misc_QuestionMark";
 end
 
+-- iconForKey(kind, key)
+-- kind: "aura" or blessing kind
+-- key: assignment key, or nil for empty
+-- returns: texture for that assignment, or empty-slot icon when unset
 local function iconForKey(kind, key)
   if (not key) then return "Interface\\PaperDoll\\UI-Backpack-EmptySlot"; end
   if (kind == "aura") then
@@ -294,6 +392,10 @@ local function iconForKey(kind, key)
   return iconFor(def.greater or def.single);
 end
 
+-- labelForKey(kind, key)
+-- kind: "aura" or blessing kind
+-- key: assignment key, or nil
+-- returns: localized spell name / "None" label string
 local function labelForKey(kind, key)
   if (not key) then return SMARTBUFF_PA_NONE or "None"; end
   local ref;
@@ -306,6 +408,8 @@ local function labelForKey(kind, key)
   return spellName(ref) or key;
 end
 
+-- knownKeys()
+-- returns: ordered list of blessing/aura keys the player currently knows
 local function knownKeys()
   local list = {};
   for i = 1, #BLESSING_ORDER do
@@ -319,6 +423,9 @@ local function knownKeys()
   return list;
 end
 
+-- encodeBlessings(blessings)
+-- blessings: map of class token -> blessing key
+-- returns: compact wire string ("WARRIOR=might,...") or "-"
 local function encodeBlessings(blessings)
   local parts = {};
   for i = 1, #CLASSES do
@@ -332,11 +439,17 @@ local function encodeBlessings(blessings)
   return table.concat(parts, ",");
 end
 
+-- encodeKnown(list)
+-- list: array of known blessing/aura keys
+-- returns: comma-separated wire string, or "-"
 local function encodeKnown(list)
   if (not list or #list == 0) then return "-"; end
   return table.concat(list, ",");
 end
 
+-- decodeBlessings(text)
+-- text: encodeBlessings wire string
+-- returns: map of class token -> blessing key
 local function decodeBlessings(text)
   local blessings = {};
   if (not text or text == "-" or text == "") then return blessings; end
@@ -349,6 +462,9 @@ local function decodeBlessings(text)
   return blessings;
 end
 
+-- decodeKnown(text)
+-- text: encodeKnown wire string
+-- returns: set map of known blessing/aura keys -> true
 local function decodeKnown(text)
   local known = {};
   if (not text or text == "-" or text == "") then return known; end
@@ -360,6 +476,8 @@ local function decodeKnown(text)
   return known;
 end
 
+-- groupChannel()
+-- returns: "INSTANCE_CHAT", "RAID", or "PARTY" for addon traffic, or nil if solo
 local function groupChannel()
   -- A client that ignores the category argument makes IsInGroup(instance) true
   -- for a normal party, which would send every update to INSTANCE_CHAT and drop it.
@@ -372,10 +490,17 @@ local function groupChannel()
   if (IsInGroup and IsInGroup()) then return "PARTY"; end
 end
 
+-- canSend()
+-- returns: true when options exist and SendAddonMessage is available
 local function canSend()
   return assignmentsEnabled() and C_ChatInfo and C_ChatInfo.SendAddonMessage;
 end
 
+-- dispatchAddon(text, channel, target)
+-- text: addon payload string
+-- channel: chat channel ("PARTY", "RAID", "WHISPER", ...)
+-- target: whisper target name when channel is WHISPER; optional otherwise
+-- returns: nothing
 local function dispatchAddon(text, channel, target)
   local where = channel .. (target and (" to " .. target) or "");
   local sent = false;
@@ -399,6 +524,9 @@ local function dispatchAddon(text, channel, target)
   end
 end
 
+-- sendChannel(text)
+-- text: addon payload string
+-- returns: nothing (sends on current group channel when available)
 local function sendChannel(text)
   if (not canSend()) then
     if (SMARTBUFF_AddMsgD) then SMARTBUFF_AddMsgD("Addon send skipped: SendAddonMessage is not available"); end
@@ -412,11 +540,20 @@ local function sendChannel(text)
   dispatchAddon(text, channel);
 end
 
+-- whisperTargetForUnit(unit)
+-- unit: unit token (partyN/raidN)
+-- returns: whisperable paladin name (possibly Name-Realm), or nil
 local function whisperTargetForUnit(unit)
   if (not unit or not UnitExists(unit) or UnitIsUnit(unit, "player")) then return nil; end
   -- Offline roster slots still UnitExists; whispering them spam "No player named ... is currently playing."
   if (not UnitIsConnected(unit)) then return nil; end -- Thanks Booji :)
-  if (select(2, UnitClass(unit)) ~= "PALADIN") then return nil; end
+  local uc = select(2, UnitClass(unit));
+  if (knownToken) then
+    uc = knownToken(uc);
+  elseif (issecretvalue and issecretvalue(uc)) then
+    return nil;
+  end
+  if (uc ~= "PALADIN") then return nil; end
   local name = shortName(UnitName(unit));
   -- Relog: the unit exists before the name arrives, and UnitName returns "Unknown".
   if (not name or name == "" or name == "Unknown" or name == UNKNOWNOBJECT) then return nil; end
@@ -432,6 +569,8 @@ local function whisperTargetForUnit(unit)
   return name;
 end
 
+-- whisperTargets()
+-- returns: array of whisper targets for other connected group paladins
 local function whisperTargets()
   local list = {};
   local function add(unit)
@@ -446,6 +585,9 @@ local function whisperTargets()
   return list;
 end
 
+-- broadcast(text)
+-- text: addon payload string
+-- returns: nothing (group channel plus paladin whispers)
 local function broadcast(text)
   sendChannel(text);
   local targets = whisperTargets();
@@ -456,6 +598,8 @@ local function broadcast(text)
   end
 end
 
+-- publishNow()
+-- returns: nothing (immediately broadcasts own STATE + KNOWN)
 local function publishNow()
   if (not SMARTBUFF_PaladinAssignmentActive()) then return; end
   local rec = myRecord();
@@ -468,6 +612,8 @@ local function publishNow()
   broadcast(MSG .. "KNOWN " .. encodeKnown(known));
 end
 
+-- publish()
+-- returns: nothing (debounced publishNow after 0.25s)
 local function publish()
   if (publishQueued) then return; end
   publishQueued = true;
@@ -477,6 +623,12 @@ local function publish()
   end);
 end
 
+-- request(name, kind, a, b)
+-- name: target paladin short name
+-- kind: "aura" or blessing request
+-- a: aura key, or class token for bless
+-- b: blessing key for bless requests (optional / "-")
+-- returns: nothing (broadcasts REQ)
 local function request(name, kind, a, b)
   local text;
   if (kind == "aura") then
@@ -487,10 +639,17 @@ local function request(name, kind, a, b)
   broadcast(text);
 end
 
+-- paDebug(msg)
+-- msg: debug string
+-- returns: nothing (forwards to SMARTBUFF_AddMsgD when available)
 local function paDebug(msg)
   if (SMARTBUFF_AddMsgD) then SMARTBUFF_AddMsgD(msg); end
 end
 
+-- SMARTBUFF_PaladinAssign_OnMessage(text, ...)
+-- text: CHAT_MSG_ADDON message body
+-- ...: event varargs including sender/channel tokens
+-- returns: nothing (handles HELLO/KNOWN/STATE/REQ)
 function SMARTBUFF_PaladinAssign_OnMessage(text, ...)
   if (not assignmentsEnabled()) then return; end
   if (type(text) ~= "string" or string.sub(text, 1, 4) ~= MSG) then return; end
@@ -579,12 +738,15 @@ function SMARTBUFF_PaladinAssign_OnMessage(text, ...)
   end
 end
 
+-- inPartyOrRaid()
+-- returns: true when the player is in a party or raid
 local function inPartyOrRaid()
   return IsInGroup and IsInGroup();
 end
 
--- Party and raid unit names are often missing for several seconds after a relog,
--- even though you are already grouped. GetNumGroupMembers is ready first.
+-- groupRosterReady()
+-- returns: true when unit names are populated for expected group size
+-- (names are often missing for a few seconds after relog; GetNumGroupMembers is ready first)
 local function groupRosterReady()
   if (not inPartyOrRaid()) then return true; end
   local expected = (GetNumGroupMembers and GetNumGroupMembers()) or 1;
@@ -605,12 +767,16 @@ end
 
 local wasInGroup = false;
 
+-- autoShowAssignments()
+-- returns: nothing (shows the assignment frame when option + paladin + grouped)
 local function autoShowAssignments()
   if (not (SG and SG.O and SG.O.PaladinAssign ~= false and isPaladin() and inPartyOrRaid())) then return; end
   createFrame();
   if (frame and not frame:IsShown()) then frame:Show(); end
 end
 
+-- allOtherPaladinsCached()
+-- returns: true when every other group paladin has a cached STATE record
 local function allOtherPaladinsCached()
   if (not paladinsInGroup) then return false; end
   local list = paladinsInGroup();
@@ -621,11 +787,15 @@ local function allOtherPaladinsCached()
   return true;
 end
 
+-- announce()
+-- returns: nothing (publishes own STATE if paladin, then HELLO to peers)
 local function announce()
   if (isPaladin()) then publishNow(); end
   broadcast(MSG .. "HELLO");
 end
 
+-- SMARTBUFF_PaladinAssign_OnRoster()
+-- returns: nothing (debounced roster sync / auto-show / announce retries)
 function SMARTBUFF_PaladinAssign_OnRoster()
   if (not assignmentsEnabled()) then
     if (frame and frame:IsShown()) then SMARTBUFF_PaladinAssign_Refresh(); end
@@ -656,6 +826,11 @@ function SMARTBUFF_PaladinAssign_OnRoster()
   end);
 end
 
+-- setOwn(kind, classKey, value)
+-- kind: "aura", "lock", or blessing kind
+-- classKey: class token for blessings; ignored for aura/lock
+-- value: aura/blessing key, or lock boolean; nil clears blessing
+-- returns: nothing (updates saved record, publishes, refreshes UI)
 local function setOwn(kind, classKey, value)
   local rec = myRecord();
   if (kind == "aura") then
@@ -670,6 +845,12 @@ local function setOwn(kind, classKey, value)
   SMARTBUFF_PaladinAssign_Refresh();
 end
 
+-- choose(owner, kind, classKey, value)
+-- owner: paladin short name whose assignment is being set
+-- kind: "aura" or "bless"
+-- classKey: class token for blessings
+-- value: selected aura/blessing key, or nil to clear
+-- returns: nothing (local setOwn or remote REQ; no-op for non-paladins / locked)
 local function choose(owner, kind, classKey, value)
   if (not isPaladin()) then return; end
   if (owner == myName()) then
@@ -684,10 +865,18 @@ local function choose(owner, kind, classKey, value)
   end
 end
 
+-- hideMenu()
+-- returns: nothing (hides the assignment popup menu if present)
 local function hideMenu()
   if (menu) then menu:Hide(); end
 end
 
+-- showMenu(anchor, owner, kind, classKey)
+-- anchor: frame to attach the popup under
+-- owner: paladin short name being edited
+-- kind: "aura" or blessing kind
+-- classKey: class token for blessings; nil for aura
+-- returns: nothing (builds/shows popup of known options)
 local function showMenu(anchor, owner, kind, classKey)
   if (not menu) then
     menu = CreateFrame("Frame", "SmartBuffPaladinAssignMenu", UIParent, "BackdropTemplate");
@@ -764,6 +953,9 @@ local function showMenu(anchor, owner, kind, classKey)
   menu:Show();
 end
 
+-- styleIconButton(btn)
+-- btn: Button frame to size and give an ARTWORK icon texture
+-- returns: nothing
 local function styleIconButton(btn)
   btn:SetSize(ASSIGN_BTN, ASSIGN_BTN);
   btn.icon = btn:CreateTexture(nil, "ARTWORK");
@@ -771,6 +963,12 @@ local function styleIconButton(btn)
   btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD");
 end
 
+-- bindIconButton(btn, owner, kind, classKey)
+-- btn: assignment icon button
+-- owner: paladin short name
+-- kind: "aura" or "bless"
+-- classKey: class token for blessings; nil for aura
+-- returns: nothing (sets texture, click/tooltip handlers from current record)
 local function bindIconButton(btn, owner, kind, classKey)
   btn.owner = owner;
   btn.kind = kind;
@@ -807,6 +1005,9 @@ local function bindIconButton(btn, owner, kind, classKey)
   btn:SetScript("OnLeave", function() GameTooltip:Hide(); end);
 end
 
+-- ensureRow(index)
+-- index: 1-based row index in the assignment frame
+-- returns: existing or newly created row frame for that index
 local function ensureRow(index)
   local row = rows[index];
   if (row) then return row; end
@@ -844,12 +1045,20 @@ local function ensureRow(index)
   return row;
 end
 
+-- paladinsInGroup()
+-- returns: sorted array of short paladin names in the current group (self first)
 function paladinsInGroup()
   local list = {};
   local seen = {};
   local function add(unit)
     if (not unit or not UnitExists(unit)) then return; end
-    if (select(2, UnitClass(unit)) ~= "PALADIN") then return; end
+    local uc = select(2, UnitClass(unit));
+    if (knownToken) then
+      uc = knownToken(uc);
+    elseif (issecretvalue and issecretvalue(uc)) then
+      return;
+    end
+    if (uc ~= "PALADIN") then return; end
     local name = shortName(UnitName(unit));
     if (not name or seen[name]) then return; end
     seen[name] = true;
@@ -871,6 +1080,9 @@ function paladinsInGroup()
   return list;
 end
 
+-- SMARTBUFF_PaladinAssign_AlignHeader(row)
+-- row: first visible assignment row used as column anchor
+-- returns: nothing (positions header labels/icons above row controls)
 function SMARTBUFF_PaladinAssign_AlignHeader(row)
   if (not frame or not frame.header or not row) then return; end
   frame.header.lockLabel:ClearAllPoints();
@@ -888,6 +1100,8 @@ function SMARTBUFF_PaladinAssign_AlignHeader(row)
   end
 end
 
+-- ensureCombatAnnounce()
+-- returns: combat-announce checkbox (creates it once on first call)
 local function ensureCombatAnnounce()
   if (frame.combatAnnounce) then return frame.combatAnnounce; end
   local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate");
@@ -912,6 +1126,8 @@ local function ensureCombatAnnounce()
   return cb;
 end
 
+-- SMARTBUFF_PaladinAssign_RemindSelf()
+-- returns: nothing (optional combat-announce self buff pass; skipped on Forever in combat)
 function SMARTBUFF_PaladinAssign_RemindSelf()
   if (not (SG.O and SG.O.PaladinAssignCombatAnnounce and isPaladin())) then return; end
   -- Forever hides helpful aura results in combat: allowed lookups return nil
@@ -923,6 +1139,8 @@ function SMARTBUFF_PaladinAssign_RemindSelf()
   SG.paladinSelfRemind = false;
 end
 
+-- SMARTBUFF_PaladinAssign_Refresh()
+-- returns: nothing (rebuilds visible rows, header align, combat checkbox, frame height)
 function SMARTBUFF_PaladinAssign_Refresh()
   if (not frame) then return; end
   local list = paladinsInGroup();
@@ -968,12 +1186,16 @@ function SMARTBUFF_PaladinAssign_Refresh()
   frame:SetHeight(height);
 end
 
+-- savePosition()
+-- returns: nothing (stores frame anchor point into SG.O.PaladinAssignPos)
 local function savePosition()
   if (not frame or not SG.O) then return; end
   local point, _, rel, x, y = frame:GetPoint(1);
   SG.O.PaladinAssignPos = { point or "CENTER", rel or "CENTER", x or 0, y or 0 };
 end
 
+-- createFrame()
+-- returns: assignment UI frame (creates once; restores saved position)
 function createFrame()
   if (frame) then return frame; end
   frame = CreateFrame("Frame", "SmartBuffPaladinAssignFrame", UIParent, "BackdropTemplate");
@@ -1052,12 +1274,16 @@ function createFrame()
   return frame;
 end
 
+-- SMARTBUFF_PaladinAssign_Show()
+-- returns: nothing (creates frame if needed, shows it, refreshes rows)
 function SMARTBUFF_PaladinAssign_Show()
   createFrame();
   frame:Show();
   SMARTBUFF_PaladinAssign_Refresh();
 end
 
+-- SMARTBUFF_PaladinAssign_Toggle()
+-- returns: nothing (hides if shown, otherwise shows)
 function SMARTBUFF_PaladinAssign_Toggle()
   createFrame();
   if (frame:IsShown()) then
@@ -1067,6 +1293,8 @@ function SMARTBUFF_PaladinAssign_Toggle()
   SMARTBUFF_PaladinAssign_Show();
 end
 
+-- SMARTBUFF_PaladinAssign_SetupOptions()
+-- returns: nothing (creates/updates options checkbox + open button once)
 function SMARTBUFF_PaladinAssign_SetupOptions()
   if (not SmartBuffOptionsFrame or SmartBuffPaladinAssignOpt) then
     if (SmartBuffPaladinAssignOpt) then

@@ -6,9 +6,8 @@ if (GetLocale() ~= "frFR") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         Nouveautés :|r\n\n"
-  .."          Changements dans r1.011226 :\n\n"
-  .."             * Correction du buff en groupes de 10.\n"
-  .."             * Correction d'une erreur Lua de conjuration Démoniste.\n"
+  .."          Changements dans r1.021226 :\n\n"
+  .."             * Correction d'une erreur Lua dans les assignations Paladin.\n"
   .."\n\n\n\n"
 ;
 

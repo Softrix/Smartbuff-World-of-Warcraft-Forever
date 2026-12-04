@@ -11,6 +11,12 @@ function knownBool(v)
   return false;
 end
 
+-- Non-secret token for table keys / free string compares; nil when secret or missing.
+function knownToken(v)
+  if (v == nil or issecretvalue(v)) then return nil; end
+  return v;
+end
+
 
 -- Party/raid-style gate used by timer paths. wantAlive true = living player; false = dead player.
 -- Any secret Unit* bool â†’ false (skip).
@@ -158,6 +164,7 @@ end
 function SMARTBUFF_CheckUnitBuffTimers(unit)
   if (isKnownFriendlyPlayerUnit(unit, false)) then
     local _, uc = UnitClass(unit);
+    uc = knownToken(uc);
     local fd = nil;
     if (uc == "HUNTER") then
       fd = SMARTBUFF_IsFeignDeath(unit);
@@ -167,7 +174,7 @@ function SMARTBUFF_CheckUnitBuffTimers(unit)
         SG.cBuffTimer[unit] = nil;
         SMARTBUFF_AddMsgD(UnitName(unit) .. ": unit timer reseted");
       end
-      if (SG.cBuffTimer[uc]) then
+      if (uc and SG.cBuffTimer[uc]) then
         SG.cBuffTimer[uc] = nil;
         SMARTBUFF_AddMsgD(uc .. ": class timer reseted");
       end
@@ -204,6 +211,7 @@ function SMARTBUFF_ResetBuffTimers()
       for _, unit in pairs(cGrp[subgroup]) do
         if (isKnownFriendlyPlayerUnit(unit, true)) then
           _, uc = UnitClass(unit);
+          uc = knownToken(uc);
           i = 1;
           while (SG.cBuffs[i] and SG.cBuffs[i].BuffS) do
             d = -1;
@@ -349,6 +357,7 @@ function SMARTBUFF_SyncBuffTimers()
       for _, unit in pairs(cGrp[subgroup]) do
         if (isKnownFriendlyPlayerUnit(unit, true)) then
           _, uc = UnitClass(unit);
+          uc = knownToken(uc);
           i = 1;
           while (SG.cBuffs[i] and SG.cBuffs[i].BuffS) do
             rbTime = 0;
@@ -736,12 +745,11 @@ function SMARTBUFF_BuffUnit(unit, subgroup, mode, spell)
     --print("Prep Check");
 
     _, uc = UnitClass(unit);
+    uc = knownToken(uc);
     un = UnitName(unit);
-    ur = UnitGroupRolesAssigned(unit);
-    uct = UnitCreatureType(unit);
-    ucf = UnitCreatureFamily(unit);
-    if (uct == nil) then uct = ""; end
-    if (ucf == nil) then ucf = ""; end
+    ur = knownToken(UnitGroupRolesAssigned(unit)) or "NONE";
+    uct = knownToken(UnitCreatureType(unit)) or "";
+    ucf = knownToken(UnitCreatureFamily(unit)) or "";
 
     --if (un) then print("Grp "..subgroup.." checking "..un.." ("..unit.."/"..uc.."/"..ur.."/"..uct.."/"..ucf..")", 0, 1, 0.5); end
 
@@ -895,7 +903,7 @@ function SMARTBUFF_BuffUnit(unit, subgroup, mode, spell)
                     and knownBool(UnitPlayerControlled(unit)) == true
                     and (bs[ur]
                       or (bs.SelfOnly and SMARTBUFF_IsPlayer(unit))
-                      or ((assignOn or bs[uc]) and (knownBool(UnitIsPlayer(unit)) == true or uct == SMARTBUFF_HUMANOID or (uc == "DRUID" and (uct == SMARTBUFF_BEAST or uct == SMARTBUFF_ELEMENTAL))))
+                      or ((assignOn or (uc and bs[uc])) and (knownBool(UnitIsPlayer(unit)) == true or uct == SMARTBUFF_HUMANOID or (uc == "DRUID" and (uct == SMARTBUFF_BEAST or uct == SMARTBUFF_ELEMENTAL))))
                       or (bs["HPET"] and uct == SMARTBUFF_BEAST and uc ~= "DRUID")
                       or (bs["DKPET"] and uct == SMARTBUFF_UNDEAD)
                       or (bs["WPET"] and (uct == SMARTBUFF_DEMON or (uc ~= "DRUID" and uct == SMARTBUFF_ELEMENTAL)) and ucf ~= SMARTBUFF_DEMONTYPE)))
@@ -2008,13 +2016,13 @@ function SMARTBUFF_AnyEligibleGroupUnitHasMyBuff(subgroup, buffnS, bs)
       if (src and UnitIsUnit("player", src)) then
         if (not bs) then return true end
         local un = UnitName(u);
-        local uc = select(2, UnitClass(u));
-        local ur = UnitGroupRolesAssigned(u);
-        local uct = UnitCreatureType(u) or "";
-        local ucf = UnitCreatureFamily(u) or "";
+        local uc = knownToken(select(2, UnitClass(u)));
+        local ur = knownToken(UnitGroupRolesAssigned(u)) or "NONE";
+        local uct = knownToken(UnitCreatureType(u)) or "";
+        local ucf = knownToken(UnitCreatureFamily(u)) or "";
         if (not SMARTBUFF_IsInList(u, un, bs.IgnoreList)
             and (bs[ur] or (bs.SelfOnly and SMARTBUFF_IsPlayer(u))
-              or (((SMARTBUFF_PaladinAssignmentControlsSpell and SMARTBUFF_PaladinAssignmentControlsSpell(buffnS) and SMARTBUFF_PaladinAssignmentAllows(buffnS, uc)) or bs[uc]) and (knownBool(UnitIsPlayer(u)) == true or uct == SMARTBUFF_HUMANOID or (uc == "DRUID" and (uct == SMARTBUFF_BEAST or uct == SMARTBUFF_ELEMENTAL))))
+              or (((SMARTBUFF_PaladinAssignmentControlsSpell and SMARTBUFF_PaladinAssignmentControlsSpell(buffnS) and SMARTBUFF_PaladinAssignmentAllows(buffnS, uc)) or (uc and bs[uc])) and (knownBool(UnitIsPlayer(u)) == true or uct == SMARTBUFF_HUMANOID or (uc == "DRUID" and (uct == SMARTBUFF_BEAST or uct == SMARTBUFF_ELEMENTAL))))
               or (bs["HPET"] and uct == SMARTBUFF_BEAST and uc ~= "DRUID")
               or (bs["DKPET"] and uct == SMARTBUFF_UNDEAD)
               or (bs["WPET"] and (uct == SMARTBUFF_DEMON or (uc ~= "DRUID" and uct == SMARTBUFF_ELEMENTAL)) and ucf ~= SMARTBUFF_DEMONTYPE))

@@ -6,9 +6,8 @@ if (GetLocale() ~= "zhTW") then return; end
 
 -- Whats new info
 SMARTBUFF_WHATSNEW = "\n\n|cffffffff         更新內容：|r\n\n"
-  .."          r1.011226 變更：\n\n"
-  .."             * 修復 10 人團隊中的增益施放。\n"
-  .."             * 修復術士製造物品的 Lua 錯誤。\n"
+  .."          r1.021226 變更：\n\n"
+  .."             * 修復聖騎士分配中的 Lua 錯誤。\n"
   .."\n\n\n\n"
 ;
 
